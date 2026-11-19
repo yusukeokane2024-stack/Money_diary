@@ -261,3 +261,8 @@ button.cal-cell:active{background:var(--fill)}
 .cl-title small{color:var(--sub);font-size:12px;margin-top:2px}
 .cl-total{font-size:18px}
 .cl-rows .row{padding-left:0;padding-right:0}
+
+.icon-btn.txt{width:auto;padding:0 10px;font-size:14px;font-weight:600;color:var(--accent);white-space:nowrap}
+.sort-row .mv{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--fill);color:var(--text);border:0;margin-left:6px;cursor:pointer}
+.sort-row .mv:active{opacity:.6}
+.sort-row .mv:disabled{opacity:.25;cursor:default}

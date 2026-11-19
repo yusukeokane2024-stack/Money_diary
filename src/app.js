@@ -279,6 +279,7 @@ function shell(title, body, { left, right, fab = true } = {}) {
 function render() {
   if (!S.me) return renderAuth();
   const { parts } = route();
+  if (parts[0] !== 'categories') catSort = false;
   if (!S.bookId || !S.ready && !S.cats.size && S.txs == null) return $app.replaceChildren(h('div', { class: 'splash' }, mark()));
   switch (parts[0]) {
     case 'search': return renderSearch();
@@ -973,22 +974,45 @@ function openSheet({ tx = null, rec = null, date: defDate = null, copied = false
 
 // ---------- categories (無制限・階層) ----------
 let catTab = 'expense';
+let catSort = false; // 並べ替えモード
+/** 同じ親の中で、1つ上 (dir=-1) / 下 (1) へ。表示されている兄弟の隣と入れ替える (非表示のカテゴリの位置は動かさない) */
+function moveCat(c, dir) {
+  const full = (S.kids.get(c.parentId ?? 0) || []).filter((x) => x.type === c.type);
+  const vis = full.filter((x) => !x.archived);
+  const i = vis.findIndex((x) => x.id === c.id), n = vis[i + dir];
+  if (i < 0 || !n) return;
+  const a = full.indexOf(c), b = full.indexOf(n);
+  [full[a], full[b]] = [full[b], full[a]];
+  fire(D.reorderCategories(S.bookId, full.map((x) => x.id)));
+}
+
 function renderCategories() {
   const items = flatCats(catTab, null);
   const archived = [...S.cats.values()].filter((c) => c.type === catTab && c.archived);
   const body = h('div', {},
     h('div', { style: 'padding:0 12px' }, h('div', { class: 'seg' },
       [['expense', '支出'], ['income', '収入']].map(([v, l]) => h('button', { class: `${catTab === v ? 'on' : ''} ${v}`, onclick: () => { catTab = v; renderCategories(); } }, l)))),
-    h('div', { class: 'card' }, items.map(({ c, depth }) =>
-      h('button', { class: 'row', style: `padding-left:${16 + depth * 24}px`, onclick: () => openCategory(c) },
-        catChip(c), h('div', { class: 'mid' }, h('div', { class: 't' }, c.name)), chev()))),
+    catSort && h('p', { class: 'muted', style: 'margin:10px 16px 0' }, '矢印で順番を変えられます (同じ親カテゴリの中で動きます)。'),
+    h('div', { class: 'card', 'data-sorting': catSort ? '' : null }, items.map(({ c, depth }) => {
+      const vis = (S.kids.get(c.parentId ?? 0) || []).filter((x) => x.type === c.type && !x.archived);
+      const i = vis.findIndex((x) => x.id === c.id);
+      const pad = `padding-left:${16 + depth * 24}px`;
+      return catSort
+        ? h('div', { class: 'row sort-row', style: pad, 'data-cat': c.id },
+          catChip(c), h('div', { class: 'mid' }, h('div', { class: 't' }, c.name)),
+          h('button', { class: 'mv', 'aria-label': `${c.name}を上へ`, 'data-mv': 'up', disabled: i <= 0, onclick: () => moveCat(c, -1) }, icon('arrow-up', 20)),
+          h('button', { class: 'mv', 'aria-label': `${c.name}を下へ`, 'data-mv': 'down', disabled: i >= vis.length - 1, onclick: () => moveCat(c, 1) }, icon('arrow-down', 20)))
+        : h('button', { class: 'row', style: pad, 'data-cat': c.id, onclick: () => openCategory(c) },
+          catChip(c), h('div', { class: 'mid' }, h('div', { class: 't' }, c.name)), chev());
+    })),
     archived.length > 0 && h('div', { class: 'sectitle' }, `非表示 (${archived.length})`),
     archived.length > 0 && h('div', { class: 'card' }, archived.map((c) =>
       h('button', { class: 'row', onclick: () => openCategory(c) }, catChip(c), h('div', { class: 'mid muted' }, c.name)))),
-    h('div', { class: 'pad' }, h('button', { class: 'btn', onclick: () => openCategory(null) }, 'カテゴリを追加'),
+    !catSort && h('div', { class: 'pad' }, h('button', { class: 'btn', onclick: () => openCategory(null) }, 'カテゴリを追加'),
       h('p', { class: 'muted' }, 'カテゴリは数に制限なく追加でき、親子関係 (サブカテゴリ) も作れます。')));
   shell('カテゴリ編集', body, {
-    fab: false, left: h('button', { class: 'icon-btn', onclick: () => go('#/settings'), 'aria-label': '戻る' }, icon('chevron-left', 22)),
+    fab: false, left: h('button', { class: 'icon-btn', onclick: () => { catSort = false; go('#/settings'); }, 'aria-label': '戻る' }, icon('chevron-left', 22)),
+    right: h('button', { class: 'icon-btn txt', 'data-sort-toggle': '', onclick: () => { catSort = !catSort; renderCategories(); } }, catSort ? '完了' : '並べ替え'),
   });
 }
 

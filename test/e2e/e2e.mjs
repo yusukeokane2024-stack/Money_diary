@@ -93,6 +93,28 @@ await a.click('.sheet .btn:has-text("保存")');
 await a.waitForSelector('.row:has-text("ペットフード")');
 step('サブカテゴリを追加');
 
+// カテゴリの並べ替え: 「並べ替え」→ 矢印で上下 (子カテゴリは親について動く)
+const catNames = () => a.locator('.sort-row .t').allTextContents();
+await a.click('[data-sort-toggle]');
+await a.waitForSelector('.sort-row');
+let names = await catNames();
+const iFood = names.indexOf('食費');
+assert.equal(iFood, 0, '食費が先頭');
+assert.equal(names[1], 'ペットフード'); // 食費の子
+assert.equal(await a.locator('.sort-row:has-text("食費") [data-mv=up]').isDisabled(), true);   // 先頭は上へ動かせない
+assert.equal(await a.locator('.sort-row:has-text("ペットフード") [data-mv=down]').isDisabled(), true); // 子が1つだけ
+const second = names[2];
+await a.click('.sort-row:has-text("食費") [data-mv=down]');
+await a.waitForFunction(([s, f]) => { const t = [...document.querySelectorAll('.sort-row .t')].map((e) => e.textContent); return t[0] === s && t[1] === f; }, [second, '食費']);
+names = await catNames();
+assert.equal(names[2], 'ペットフード');           // 親について動く
+await a.click(`.sort-row:has-text("食費") [data-mv=up]`);
+await a.waitForFunction(() => document.querySelector('.sort-row .t')?.textContent === '食費');
+await a.click('[data-sort-toggle]');               // 完了 → 通常の一覧へ
+await a.waitForSelector('.sort-row', { state: 'detached' });
+await a.waitForSelector('.row:has-text("ペットフード")');
+step('カテゴリの並べ替え: 矢印で上下 / 子は親について動く / 端は動かせない');
+
 // 検索 → ジャンプ
 await a.click('a:has-text("検索")');
 await a.fill('.search-in', 'ライブ');
@@ -129,7 +151,7 @@ await b.waitForSelector('.row:has-text("ランチ 寿司")', { timeout: 15000 })
 step('招待リンクから登録 → 太郎の家計簿に参加して記録が見える');
 
 await b.click('a:has-text("設定")');
-await b.waitForSelector('text=たろう');
+await b.waitForSelector('.row:has-text("オーナー")');
 assert.equal(await b.locator('.row:has-text("たろう"):has-text("オーナー")').count(), 1);
 assert.equal(await b.locator('.row:has-text("はなこ (自分)"):has-text("メンバー")').count(), 1);
 await b.screenshot({ path: `${SHOTS}/fb-settings.png` });
