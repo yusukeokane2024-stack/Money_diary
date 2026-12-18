@@ -258,7 +258,7 @@ window.addEventListener('hashchange', onHash);
 function shell(title, body, { left, right, fab = true } = {}) {
   const { parts } = route();
   const cur = parts[0] || 'month';
-  const active = { recurring: 'settings', categories: 'settings' }[cur] || cur; // 設定の中のページは設定タブを選択状態にする
+  const active = (cur === 'recurring' && location.hash.includes('from=month')) ? 'month' : ({ recurring: 'settings', categories: 'settings' }[cur] || cur); // 設定の中のページは設定タブを選択状態にする
   const tab = (id, ic, label) => h('a', { href: `#/${id}`, class: active === id ? 'on' : '' }, icon(ic, 22), label);
   const nodes = [
     h('div', { class: 'top' }, left || h('span', { style: 'width:40px' }), h('h1', {}, title), right || h('span', { style: 'width:40px' })),
@@ -482,7 +482,9 @@ function renderMonth() {
   else main = dayGroups(txs);
 
   const hd = monthHeader();
-  shell(hd.title, h('div', {}, summary, toggle, main), { left: hd.left, right: hd.right });
+  const recLink = S.recs.length > 0 && h('button', { class: 'row plain card', style: 'width:calc(100% - 24px);margin:10px 12px', onclick: () => go('#/recurring?from=month') },
+    h('div', { class: 'ic' }, icon('repeat', 20)), h('div', { class: 'mid' }, '繰り返しの収入・支出'), h('span', { class: 'muted num' }, `${S.recs.length}件`), chev());
+  shell(hd.title, h('div', {}, summary, recLink, toggle, main), { left: hd.left, right: hd.right });
   if (txs) keepY = null; // 読み込みが済んだら位置の保持は終わり
 
   if (S.hl && txs) { // 検索からのジャンプ: 該当行へスクロールして強調
@@ -760,9 +762,22 @@ function renderSearch() {
 }
 
 // ---------- recurring ----------
+/** 1か月あたりの金額に換算 (停止中は除く) */
+const monthlyOf = (r) => Math.round(r.amount * { daily: 30.4375, weekly: 52 / 12, monthly: 1, yearly: 1 / 12 }[r.freq] / (r.every || 1));
+let recFilter = 'all'; // all | expense | income
 function renderRecurring() {
-  const list = S.recs;
-  const body = h('div', {},
+  const act = S.recs.filter((r) => r.active !== false);
+  const sum = (type) => act.filter((r) => r.type === type).reduce((a, r) => a + monthlyOf(r), 0);
+  const list = S.recs.filter((r) => recFilter === 'all' || r.type === recFilter);
+  const seg = h('div', { class: 'seg toggle', style: 'max-width:none;margin:12px 12px 0' },
+    [['all', 'すべて'], ['expense', '支出'], ['income', '収入']].map(([v, l]) =>
+      h('button', { class: recFilter === v ? 'on' + (v === 'all' ? '' : ' ' + v) : '', onclick: () => { recFilter = v; renderRecurring(); } }, l)));
+  const summary = h('div', { class: 'card' },
+    h('div', { class: 'summary-head' }, h('small', {}, '毎月の目安 (停止中を除く)')),
+    h('div', { class: 'summary' },
+      h('div', { class: 's-inc' }, h('small', {}, '収入'), h('b', { class: 'num' }, yen(sum('income')))),
+      h('div', { class: 's-exp' }, h('small', {}, '支出'), h('b', { class: 'num' }, yen(sum('expense'))))));
+  const body = h('div', {}, summary, seg,
     list.length
       ? h('div', { class: 'card' }, list.map((r) => {
         const c = S.cats.get(r.categoryId);
@@ -774,7 +789,7 @@ function renderRecurring() {
       }))
       : h('div', { class: 'empty' }, '繰り返しの収入・支出はまだありません', h('br'), '家賃・給与・サブスクなどを登録すると自動で記録されます'),
     h('div', { class: 'pad' }, h('button', { class: 'btn', onclick: () => openSheet({ rec: {} }) }, '繰り返しを追加')));
-  shell('繰り返しの管理', body, { fab: false, left: h('button', { class: 'icon-btn', onclick: () => go('#/settings'), 'aria-label': '戻る' }, icon('chevron-left', 22)) });
+  shell('繰り返しの管理', body, { fab: false, left: h('button', { class: 'icon-btn', onclick: () => go(location.hash.includes('from=month') ? '#/month' : '#/settings'), 'aria-label': '戻る' }, icon('chevron-left', 22)) });
 }
 
 // ---------- add / edit sheet (取引 / 繰り返し 共用) ----------
