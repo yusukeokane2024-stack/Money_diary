@@ -499,14 +499,40 @@ function renderMonth() {
 function monthHeader() {
   const tab = route().parts[0] === 'graph' ? 'graph' : 'month';
   const to = (m) => go(`#/${tab}/${m}`);
-  const monthIn = h('input', { type: 'month', value: S.month, tabindex: '-1', 'aria-label': '月を選択', onchange: (e) => e.target.value && to(e.target.value) });
-  const title = h('button', { class: 'month-btn', onclick: () => { try { monthIn.showPicker(); } catch { monthIn.focus(); monthIn.click(); } } },
-    `${S.month.slice(0, 4)}年${+S.month.slice(5)}月`, icon('chevron-down', 16), monthIn);
+  const title = h('button', { class: 'month-btn', 'aria-label': '年月を選択', onclick: () => openMonthPicker(S.month, to) },
+    `${S.month.slice(0, 4)}年${+S.month.slice(5)}月`, icon('chevron-down', 16));
   return {
     title,
     left: h('button', { class: 'icon-btn', onclick: () => to(shiftMonth(S.month, -1)), 'aria-label': '前の月' }, icon('chevron-left', 22)),
     right: h('button', { class: 'icon-btn', onclick: () => to(shiftMonth(S.month, 1)), 'aria-label': '次の月' }, icon('chevron-right', 22)),
   };
+}
+
+/** 年月を選んで移動するシート (年の切り替え + 12か月) */
+function openMonthPicker(cur, to) {
+  let year = +cur.slice(0, 4);
+  const nowM = todayStr().slice(0, 7);
+  const bg = h('div', { class: 'sheet-bg', onclick: (e) => e.target === bg && close() });
+  const close = () => bg.remove();
+  const yearLbl = h('b', { class: 'num mp-year' });
+  const grid = h('div', { class: 'mp-grid' });
+  const draw = () => {
+    yearLbl.textContent = `${year}年`;
+    grid.replaceChildren(...Array.from({ length: 12 }, (_, i) => {
+      const m = `${year}-${String(i + 1).padStart(2, '0')}`;
+      return h('button', { class: 'mp-m' + (m === cur ? ' on' : '') + (m === nowM ? ' now' : ''), onclick: () => { close(); to(m); } }, `${i + 1}月`);
+    }));
+  };
+  draw();
+  bg.append(h('div', { class: 'sheet form' },
+    h('div', { class: 'mp-head' },
+      h('button', { class: 'icon-btn', 'aria-label': '前の年', onclick: () => { year--; draw(); } }, icon('chevron-left', 22)),
+      yearLbl,
+      h('button', { class: 'icon-btn', 'aria-label': '次の年', onclick: () => { year++; draw(); } }, icon('chevron-right', 22))),
+    grid,
+    h('button', { class: 'btn ghost', onclick: () => { close(); to(nowM); } }, '今月へ移動')));
+  document.body.append(bg);
+  swipeToClose(bg, close);
 }
 
 function budgetBlock(spent) {
