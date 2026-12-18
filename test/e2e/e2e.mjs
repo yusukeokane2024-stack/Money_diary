@@ -121,7 +121,7 @@ await a.fill('.search-in', 'ライブ');
 await a.waitForSelector('.row:has-text("ライブチケット")');
 await a.click('.row:has-text("ライブチケット")');
 await a.waitForSelector('.row.flash');
-assert.equal(await a.inputValue('input[type=month]'), '2026-03');
+assert.ok((await a.locator('.month-btn').first().textContent()).includes('2026年3月'));
 await a.screenshot({ path: `${SHOTS}/fb-jump.png` });
 step('検索 → タップで該当月へジャンプして強調');
 
