@@ -330,6 +330,15 @@ function txRow(t, { onclick, showDate = false } = {}) {
 }
 
 
+// ---------- tactile feedback ----------
+/** 触覚フィードバック (対応端末のみ。iOS Safari は非対応) */
+function buzz(ms = 8) { try { navigator.vibrate && navigator.vibrate(ms); } catch {} }
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') return;
+  const el = e.target.closest && e.target.closest('button,.tabs a,input.switch,.row');
+  if (el && !el.disabled) buzz(el.matches('.fab,.btn:not(.ghost):not(.danger),.tabs a') ? 14 : 7);
+}, { passive: true });
+
 // ---------- gestures ----------
 /** シートを下へスワイプして閉じる (上端にいるときだけ。入力欄の操作は邪魔しない) */
 function swipeToClose(bg, close) {
@@ -342,7 +351,9 @@ function swipeToClose(bg, close) {
     bg.style.background = '';
   };
   sheet.addEventListener('touchstart', (e) => {
-    tracking = e.touches.length === 1 && sheet.scrollTop <= 0 && !e.target.closest('input,select,textarea');
+    // 誤って閉じないよう、シート上端のつまみ付近 (上から48px) をつかんだときだけ反応させる
+    const top = e.touches[0].clientY - sheet.getBoundingClientRect().top;
+    tracking = e.touches.length === 1 && sheet.scrollTop <= 0 && top <= 48 && !e.target.closest('input,select,textarea,button');
     drag = false; dy = 0;
     if (!tracking) return;
     y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = Date.now();
@@ -357,14 +368,16 @@ function swipeToClose(bg, close) {
       drag = true;
     }
     e.preventDefault();
-    sheet.style.transform = `translateY(${Math.max(dy, 0)}px)`;
-    bg.style.background = `rgba(10,10,14,${Math.max(0, 0.42 * (1 - dy / 500)).toFixed(3)})`;
+    const pull = Math.max(dy, 0) * 0.75; // 指より少し重く動かす
+    sheet.style.transform = `translateY(${pull}px)`;
+    bg.style.background = `rgba(10,10,14,${Math.max(0, 0.42 * (1 - pull / 500)).toFixed(3)})`;
   }, { passive: false });
   const end = () => {
     if (!tracking || !drag) { tracking = false; return; }
     tracking = false; drag = false;
-    const fast = dy / Math.max(Date.now() - t0, 1) > 0.6;
-    if (dy > 110 || (fast && dy > 40)) {
+    const fast = dy / Math.max(Date.now() - t0, 1) > 1.0;
+    if (dy > 220 || (fast && dy > 120)) {
+      buzz(10);
       sheet.style.transition = 'transform .16s ease-in';
       sheet.style.transform = 'translateY(100%)';
       setTimeout(close, 150);
